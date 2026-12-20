@@ -594,7 +594,7 @@ cotdata.symbol("GC")                                <span class="c"># registry e
   </div>
 
   <div class="note"><span class="tag">Two reports a week since December 2026</span>
-    <p>From the release of 2026-12-16 the CFTC publishes twice a week: a Monday snapshot and a Wednesday snapshot. The store keeps both. <code>get_cot</code> still returns <strong>one row a week</strong> by default (the Wednesday snapshot), so lookbacks counted in rows keep meaning weeks; <code>get_cot("ES", cadence="all")</code> returns every report. One caution: <code>cadence</code> is in the main-branch checkout but not yet in a PyPI release as of this guide's last review (the released version is 0.5.0). If you installed with <code>pip install cotdata</code>, look at the dates of your newest rows before counting them as weeks.</p>
+    <p>From the release of 2026-12-16 the CFTC publishes twice a week: a Monday snapshot and a Wednesday snapshot. The store keeps both. <code>get_cot</code> still returns <strong>one row a week</strong> by default (the Wednesday snapshot), so lookbacks counted in rows keep meaning weeks; <code>get_cot("ES", cadence="all")</code> returns every report. This needs cotdata 0.6.0 or newer. An older install has no <code>cadence</code> argument and returns both reports, so run <code>pip install -U cotdata</code> if your newest rows include a Monday date.</p>
   </div>
 
   <p>The store on disk is one parquet per market per report (<code>cot_legacy/GC_088691.parquet</code> and so on), plus per-half manifests and a <code>status.json</code> that schedulers can poll. There is also a <strong>vintage subsystem</strong> (<code>cotdata-vintage fetch / ingest / diff / asof / coverage</code>) that snapshots the CFTC's raw files over time so revisions and restatements are detectable; you don't need it on day one, but know it exists before building anything that assumes COT history never changes.</p>
@@ -893,7 +893,7 @@ print(g.passed)</code></pre>
 
 <footer>
   <p>COT Toolset Field Guide · covers cotdata, marketdata, cotmetrics, cot-analyzer, crucible, crucible-stack · worked example: NPF CS 80/20. Repo READMEs and <code>docs/</code> are the living authority; when this guide and a measurement disagree, trust the measurement and fix the doc.</p>
-  <p>Last reviewed 2026-12-20 against cotdata 0.5.0 plus unreleased main, crucible-marketdata 0.3.3, cotmetrics 0.24.0, crucible 0.7.0, crucible-stack 0.2.0. The read examples in Parts 3 to 5 were run against a live store on that date; the download and paid-vendor commands were checked against the CLI but not re-run.</p>
+  <p>Last reviewed 2026-12-20 against cotdata 0.6.0, crucible-marketdata 0.3.3, cotmetrics 0.24.1, crucible 0.7.0, crucible-stack 0.2.0. The read examples in Parts 3 to 5 were run against a live store on that date; the download and paid-vendor commands were checked against the CLI but not re-run.</p>
 </footer>
 </body>
 </html>
