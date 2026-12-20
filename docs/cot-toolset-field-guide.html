@@ -231,6 +231,8 @@
   /* tables */
   .tablewrap { overflow-x: auto; margin: 1rem 0 1.3rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
   table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  /* On a phone, scroll a table sideways inside its wrapper instead of crushing its columns. */
+  .tablewrap table { min-width: 34rem; }
   th, td { text-align: left; padding: .55rem .8rem; border-top: 1px solid var(--line); vertical-align: top; }
   thead th {
     border-top: 0;
@@ -334,6 +336,7 @@
 <nav class="toc" aria-label="Contents">
   <p class="toc-title">Contents</p>
   <ol>
+    <li><a href="#start"><span class="n">&#9656;</span> Start here</a></li>
     <li><a href="#map"><span class="n">0</span> The map</a></li>
     <li><a href="#clone"><span class="n">1</span> Clone the workspace</a></li>
     <li><a href="#env"><span class="n">2</span> Environments</a></li>
@@ -350,6 +353,48 @@
 
 <main>
 
+<!-- ================= START HERE ================= -->
+<section id="start">
+  <p class="part-label">Start here</p>
+  <h2>Pick your depth before you clone anything</h2>
+  <p>This guide covers the whole toolset, and most readers need only part of it. Find your row, do those parts, and stop. Each row builds on the one above it.</p>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>You want</th><th>Read</th><th>You need</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>COT positioning data in a pandas DataFrame</td><td>The five lines below, then <a href="#cot">Part 3</a></td><td>Python 3.10+, any OS</td><td>free</td></tr>
+      <tr><td>The positioning index and the dashboard</td><td><a href="#map">Parts 0 to 6</a></td><td>the row above, plus git, <a href="https://docs.astral.sh/uv/">uv</a>, Python 3.11, and a futures price source (<a href="#bars">Part 4</a>)</td><td>futures prices are paid</td></tr>
+      <tr><td>To test whether a trading rule has a real edge</td><td><a href="#crucible">Parts 7 to 9</a></td><td>the row above, plus your own strategy code</td><td>no extra cost</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The five-line version</h3>
+  <p>If all you want is the data, you do not need the workspace at all. This works on a fresh machine, with no account and no API key:</p>
+  <pre><code>pip install cotdata
+export COTDATA_STORE=~/code/cotdata_store     <span class="c"># any empty folder; the data is saved here</span>
+cotdata-update --cot-all                      <span class="c"># downloads the CFTC history into that folder</span>
+cotdata-update --check                        <span class="c"># prints what the folder now holds</span>
+python -c "import cotdata; print(cotdata.get_cot('GC').tail())"</code></pre>
+  <p>The last line prints the most recent Gold rows. If it does, everything in Part 3 will work for you as written.</p>
+
+  <h3>Words this guide uses</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>COT</td><td>Commitments of Traders: the report in which the U.S. regulator (the CFTC) publishes how many futures contracts each category of trader holds, long and short, per market.</td></tr>
+      <tr><td>Commercials, large specs, small traders</td><td>The three trader groups of the oldest (Legacy) report: businesses hedging the physical commodity, large speculators such as funds, and everyone too small to report.</td></tr>
+      <tr><td>Net position</td><td>A group's long contracts minus its short contracts.</td></tr>
+      <tr><td>Open interest (OI)</td><td>The total number of contracts outstanding in a market.</td></tr>
+      <tr><td>Positioning index</td><td>A 0-to-100 reading of where a group's net position sits inside its own range over a lookback window. 100 is the most long it has been in that window, 0 the most short.</td></tr>
+      <tr><td>Store</td><td>A folder of parquet files on your disk. One program (the producer) writes it; everything else only reads it.</td></tr>
+      <tr><td>Bars</td><td>Daily price rows: open, high, low, close, volume.</td></tr>
+      <tr><td>Back-adjusted</td><td>A futures price series with the jumps between expiring contracts removed, so it reads as one continuous line.</td></tr>
+      <tr><td>R</td><td>One unit of risk: the amount a trade loses if it hits its stop. A trade that makes twice that is +2R.</td></tr>
+      <tr><td>Walk-forward</td><td>Tune a rule on one stretch of history, then score it on the stretch that follows, and repeat down the timeline.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
 <!-- ================= 0 THE MAP ================= -->
 <section id="map">
   <p class="part-label">Part 0</p>
@@ -359,13 +404,13 @@
   <div class="tablewrap"><table>
     <thead><tr><th>Repo</th><th>Visibility</th><th>Install name</th><th>Role</th></tr></thead>
     <tbody>
-      <tr><td><code>cotdata</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>cotdata</code></td><td>CFTC positioning only. Four COT reports, a vintage/provenance subsystem, and the parquet store consumers read.</td></tr>
-      <tr><td><code>marketdata</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>crucible-marketdata</code></td><td>Daily bars: futures (Norgate or Databento) and equities/ETFs (Yahoo). Adjustment tiers derived on read. Also futures contract specs.</td></tr>
+      <tr><td><code>cotdata</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>cotdata</code></td><td>CFTC positioning only. Four COT reports stored as seven series (three of the four come on two bases), a vintage/provenance subsystem, and the parquet store consumers read.</td></tr>
+      <tr><td><code>marketdata</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>crucible-marketdata</code></td><td>Daily bars: futures (Norgate or Databento) and equities/ETFs (Yahoo). Adjustment tiers derived on read. Also futures contract specs, and a third domain of published daily readings that are not prices (breadth, sentiment).</td></tr>
       <tr><td><code>cotmetrics</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>cotmetrics</code></td><td>Positioning index, z-scores, signals, and the <code>CotIndexer</code> that assembles per-instrument weekly panels from both stores.</td></tr>
       <tr><td><code>cot-analyzer</code></td><td><span class="chip ok">public · source app</span></td><td>clone only</td><td>Dash/Plotly dashboard over cotmetrics. Computes no metrics of its own.</td></tr>
       <tr><td><code>crucible</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>crucible</code></td><td>Capital-free edge validation: the four-pillar gauntlet, bootstrap and permutation nulls, the post-promotion decay monitor. The judge.</td></tr>
       <tr><td><code>crucible-stack</code></td><td><span class="chip ok">public · PyPI</span></td><td><code>crucible-stack</code></td><td>Define / search / size / deploy framework. Ships zero strategies, by design.</td></tr>
-      <tr><td><code>cotmetrics-config</code></td><td><span class="chip warn">private</span></td><td>clone only</td><td>The real <code>params.yaml</code>: 47-market universe and tuned lookbacks. Without it you run a 6-symbol sample.</td></tr>
+      <tr><td><code>cotmetrics-config</code></td><td><span class="chip warn">private</span></td><td>clone only</td><td>The real <code>params.yaml</code>: 47-market universe and per-market lookbacks. Without it you run a 6-symbol sample.</td></tr>
       <tr><td><code>npf</code></td><td><span class="chip warn">private</span></td><td>clone only</td><td>The strategy repo. Used here only as the worked example (the CS 80/20 book); your own strategy repo takes its place.</td></tr>
     </tbody>
   </table></div>
@@ -494,20 +539,33 @@ export COT_VIZ_CONFIG=~/code/trading_workspace/cotmetrics-config/params.yaml</co
   <p class="part-label">Part 3</p>
   <h2>COT data: free, any OS, no account</h2>
   <p><code>cotdata</code> downloads the CFTC's own public history files over plain HTTPS. No API key, no subscription, works on macOS, Linux, and Windows. This is the zero-cost half of the system and the first thing to populate.</p>
+  <p>Run these with a venv active that has <code>cotdata</code> installed: the master venv from Part 2, or any environment after <code>pip install cotdata</code>.</p>
 
   <pre><code>export COTDATA_STORE=~/code/cotdata_store
-cotdata-update --cot-all      <span class="c"># all four reports; first run pulls full history, cached after</span>
+cotdata-update --cot-all      <span class="c"># all seven series; first run pulls full history, cached after</span>
 cotdata-update --check        <span class="c"># read-only status from the manifest, no network</span>
 python -c "import cotdata; print(cotdata.get_cot('ES').tail())"</code></pre>
 
-  <h3>The four reports</h3>
+  <p><code>--check</code> prints one line per series. A populated store looks like this (your counts and dates will differ):</p>
+  <pre><code>domain               entries         rows   newest data  behind
+cot_legacy                70       91,057    2026-12-16      4d
+cot_disagg                29       29,704    2026-12-16      4d
+cot_tff                   32       24,886    2026-12-16      4d
+cot_supplemental          13       13,857    2026-12-16      4d
+cot_legacy_combined       67       81,054    2026-12-16      4d
+cot_disagg_combined       29       29,711    2026-12-16      4d
+cot_tff_combined          32       24,928    2026-12-16      4d</code></pre>
+
+  <h3>Four reports, seven series</h3>
+  <p>The CFTC publishes four report formats. It publishes the first three twice: once counting futures only, and once counting futures plus options (the <strong>combined</strong> basis). The fourth exists on the combined basis alone. That makes seven stored series. <strong>The default read is futures-only</strong> for the first three.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Report</th><th>Flag</th><th>History from</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td>Legacy (futures-only)</td><td><code>--cot-legacy</code></td><td class="num">1986</td><td>Commercials / large specs / small traders. The report the positioning index is built from.</td></tr>
-      <tr><td>Disaggregated (futures-only)</td><td><code>--cot-disagg</code></td><td class="num">2006</td><td>Producer/Merchant, Swap Dealers, Managed Money, Other Reportables. Physical commodities.</td></tr>
-      <tr><td>TFF (futures-only)</td><td><code>--cot-tff</code></td><td class="num">2006</td><td>Traders in Financial Futures: Dealer, Asset Manager, Leveraged Funds. Financials.</td></tr>
-      <tr><td>Supplemental / CIT</td><td><code>--cot-supplemental</code></td><td class="num">2006</td><td>13 agricultural markets with the index-trader carve-out. <strong>Futures-and-options combined</strong>, so its open interest is not comparable with the other three, and the file itself does not say so.</td></tr>
+      <tr><td>Legacy</td><td><code>--cot-legacy</code></td><td class="num">1986</td><td>Commercials / large specs / small traders. Every market. The report the positioning index is built from.</td></tr>
+      <tr><td>Disaggregated</td><td><code>--cot-disagg</code></td><td class="num">2006</td><td>Producer/Merchant, Swap Dealers, Managed Money, Other Reportables. <strong>Physical commodities only.</strong></td></tr>
+      <tr><td>TFF</td><td><code>--cot-tff</code></td><td class="num">2006</td><td>Traders in Financial Futures: Dealer, Asset Manager, Leveraged Funds. <strong>Financials only.</strong></td></tr>
+      <tr><td>Supplemental / CIT</td><td><code>--cot-supplemental</code></td><td class="num">2006</td><td>13 agricultural markets with index traders split out. Published on the combined basis only.</td></tr>
+      <tr><td>Combined basis of the first three</td><td><code>--cot-legacy-combined</code>, <code>--cot-disagg-combined</code>, <code>--cot-tff-combined</code></td><td class="num">1995 / 2006 / 2006</td><td>The same reports counting futures plus options. Read with <code>combined=True</code>.</td></tr>
     </tbody>
   </table></div>
 
@@ -520,8 +578,24 @@ disagg = cotdata.get_cot("GC", report="disagg")
 tff    = cotdata.get_cot("ES", report="tff")
 cit    = cotdata.get_cot("ZW", report="supplemental")
 
+legacy_fo = cotdata.get_cot("ES", report="legacy", combined=True)   <span class="c"># futures plus options</span>
+
 cotdata.all_symbols()                               <span class="c"># the 51-market registry</span>
 cotdata.symbol("GC")                                <span class="c"># registry entry, incl. cftc_code</span></code></pre>
+
+  <p>A Legacy frame has one row per report date and columns named as the CFTC names them: <code>Open_Interest_All</code>, <code>Comm_Positions_Long_All</code>, <code>Comm_Positions_Short_All</code>, <code>NonComm_Positions_Long_All</code> (large specs), and so on. A group's net position is its long column minus its short column.</p>
+
+  <div class="trap"><span class="tag">Trap: the wrong report returns nothing, quietly</span>
+    <p>Asking for a report that does not cover a market is not an error. <code>get_cot("ES", report="disagg")</code> returns an <strong>empty DataFrame</strong>, because Disaggregated covers physical commodities and ES is a financial. Use <code>disagg</code> for commodities, <code>tff</code> for financials, <code>supplemental</code> for the 13 agricultural markets, and check <code>len(df)</code> before trusting a result. Do not pick the report from the registry entry's <code>report_type</code> field: it says <code>disagg</code> for currencies and fixed income, whose rows are in TFF.</p>
+  </div>
+
+  <div class="trap"><span class="tag">Trap: do not mix the two bases</span>
+    <p>Combined open interest counts options as well, so it is a different, larger number for the same market and week. Never subtract or divide a combined series against a futures-only one. The Supplemental is combined, so it lines up with <code>legacy</code> read with <code>combined=True</code>, and not with the default <code>legacy</code> read. For the 13 Supplemental markets, <code>cotdata.cit.decompose("ZW")</code> does that join for you and splits each Legacy group into "index traders" and "everyone else".</p>
+  </div>
+
+  <div class="note"><span class="tag">Two reports a week since December 2026</span>
+    <p>From the release of 2026-12-16 the CFTC publishes twice a week: a Monday snapshot and a Wednesday snapshot. The store keeps both. <code>get_cot</code> still returns <strong>one row a week</strong> by default (the Wednesday snapshot), so lookbacks counted in rows keep meaning weeks; <code>get_cot("ES", cadence="all")</code> returns every report. This needs cotdata 0.6.0 or newer. An older install has no <code>cadence</code> argument and returns both reports, so run <code>pip install -U cotdata</code> if your newest rows include a Monday date.</p>
+  </div>
 
   <p>The store on disk is one parquet per market per report (<code>cot_legacy/GC_088691.parquet</code> and so on), plus per-half manifests and a <code>status.json</code> that schedulers can poll. There is also a <strong>vintage subsystem</strong> (<code>cotdata-vintage fetch / ingest / diff / asof / coverage</code>) that snapshots the CFTC's raw files over time so revisions and restatements are detectable; you don't need it on day one, but know it exists before building anything that assumes COT history never changes.</p>
 
@@ -534,7 +608,8 @@ cotdata.symbol("GC")                                <span class="c"># registry e
 <section id="bars">
   <p class="part-label">Part 4</p>
   <h2>Market bars: pick your vendor</h2>
-  <p><code>marketdata</code> serves two domains from one store: <strong>equities/ETFs</strong> (free, via Yahoo) and <strong>futures</strong> (Norgate or Databento). Which vendors you can run depends on your OS and budget:</p>
+  <p><code>marketdata</code> serves two price domains from one store: <strong>equities/ETFs</strong> (free, via Yahoo) and <strong>futures</strong> (Norgate or Databento). Which vendors you can run depends on your OS and budget. (A third domain, <code>series</code>, holds published daily readings that are not prices, such as breadth counts and sentiment surveys. Nothing in this guide needs it, and <code>--bars</code> never fetches it.)</p>
+  <p><strong>If you have no futures price source yet</strong>, you can still do Path A and carry on. The positioning index in Part 5 is computed from COT data alone; what you lose is the price columns beside it, which come back empty, and the dashboard in Part 6 may refuse to start (it names the override to use when no configured market has prices).</p>
 
   <div class="tablewrap"><table>
     <thead><tr><th>You want</th><th>Vendor</th><th>OS</th><th>Cost</th><th>Command</th></tr></thead>
@@ -587,7 +662,7 @@ marketdata.read_metadata()                          <span class="c"># contract s
   <p><code>cotmetrics</code> turns the two stores into positioning metrics. The core object is the 0-to-100 <strong>positioning index</strong>: where today's net position sits inside its own lookback range, computed per trader group (commercials, large specs, small traders), on either raw net contracts or net divided by open interest ("OI-normalized", Larry Williams' WILLCO generalized to all three legs).</p>
 
   <h3>The universe file</h3>
-  <p><code>COTMETRICS_PARAMS</code> points at a YAML file defining the instrument universe: asset classes, per-instrument <code>Name</code> / <code>Symbol</code> / <code>CustomLookbackWeeks</code> / optional <code>Role</code>, the lookback set, and the year range. The private <code>cotmetrics-config/params.yaml</code> names 47 markets across 9 asset classes with per-market tuned lookbacks, and marks a handful <code>Role: heldout</code> (indexed but never plotted or selected, reserved as out-of-sample markets). The packaged sample has the same schema with 6 symbols, so everything runs out of the box, just on a toy universe. Writing your own file in this schema is fully supported.</p>
+  <p><code>COTMETRICS_PARAMS</code> points at a YAML file defining the instrument universe: asset classes, per-instrument <code>Name</code> / <code>Symbol</code> / <code>NpfLookbackWeeks</code> / optional <code>Role</code>, the lookback set, and the year range. The private <code>cotmetrics-config/params.yaml</code> names 47 markets across 9 asset classes with a per-market lookback (the <code>NpfLookbackWeeks</code> key, read with the lookback name <code>"NPF"</code>), and marks a handful <code>Role: heldout</code> (indexed but never plotted or selected, reserved as out-of-sample markets). The packaged sample has the same schema with 6 symbols, so everything runs out of the box, just on a toy universe. Writing your own file in this schema is fully supported.</p>
 
   <h3>Minimal working example</h3>
   <pre><code><span class="c"># stores populated (Parts 3-4), env vars set (Part 2)</span>
@@ -598,11 +673,21 @@ idx = get_indexer()          <span class="c"># builds once; ~90s cold on the ful
                              <span class="c"># fast afterwards off the COTMETRICS_CACHE parquet cache</span>
 
 name = idx.get_instrument_from_symbol("GC").name    <span class="c"># instruments are addressed by name: "Gold"</span>
-df = idx.get_symbols_data(name, "Custom")           <span class="c"># or "26" / "52"; basis=const.BASIS_OI_NORM for net/OI</span>
+df = idx.get_symbols_data(name, "NPF")              <span class="c"># or "26" / "52"; basis=const.BASIS_OI_NORM for net/OI</span>
 
 print(df[[const.COMMS_IDX, const.LRG_IDX, const.SML_IDX,
           const.CLOSING_PRICE]].tail())</code></pre>
-  <p>The returned weekly frame carries stable "wire format" alias columns downstream code reads by literal name: <code>comms_idx</code> / <code>lrg_idx</code> / <code>sml_idx</code> (the index per leg), z-scores, momentum, <code>willco</code>, <code>oi_zscore</code>, and setup flags like <code>pos_idx_setup_long</code>. Prices arrive by resampling daily bars from <code>marketdata.get_bars</code> to weekly Tuesday bars, matching the COT report date; two markets (MSCI EAFE and EM futures) are priced through ETF proxies (<code>MFS &#8594; EFA</code>, <code>MME &#8594; EEM</code>) because no continuous futures series exists for them.</p>
+  <p>The tail of that frame is three index columns and a price, one row per report week:</p>
+  <pre><code>            comms_idx  lrg_idx  sml_idx  Closing Price
+Date
+2026-12-01      100.0      0.0      0.0        3627.70
+2026-12-08       91.0     10.0      4.0        3797.10
+2026-12-16       83.0     19.0      8.0        3638.80</code></pre>
+  <p>Read the first row as: commercials were the most net long they had been in the lookback window (100), and both speculator groups the most net short (0).</p>
+  <div class="note"><span class="tag">Renamed in cotmetrics 0.19.0</span>
+    <p>The per-market lookback used to be called <code>"Custom"</code> (key <code>CustomLookbackWeeks</code>). It is now <code>"NPF"</code> (key <code>NpfLookbackWeeks</code>). The old name is still accepted for a transition period, but the dashboard now uses "Custom" for a different table, so write <code>"NPF"</code> in new code.</p>
+  </div>
+  <p>The returned weekly frame carries stable "wire format" alias columns downstream code reads by literal name: <code>comms_idx</code> / <code>lrg_idx</code> / <code>sml_idx</code> (the index per leg), z-scores, momentum, <code>willco</code>, <code>oi_zscore</code>, and setup flags like <code>pos_idx_setup_long</code>. Prices arrive by resampling daily bars from <code>marketdata.get_bars</code> to one bar per COT report date (a Tuesday through 2026-12-08, the Wednesday snapshot since the CFTC went to two reports a week); two markets (MSCI EAFE and EM futures) are priced through ETF proxies (<code>MFS &#8594; EFA</code>, <code>MME &#8594; EEM</code>) because no continuous futures series exists for them.</p>
 
   <div class="note"><span class="tag">A statistical property worth respecting</span>
     <p>Positioning-index extremes arrive in <strong>episodes</strong> (mean run ~5 weeks), so a count of extreme weeks is not a sample size, and positioning <em>levels</em> are near unit-root, so correlating levels across series is spurious by construction. Measured write-up: <code>cotmetrics/docs/positioning-series-properties.md</code>. Any study you command later should difference, block-resample, or otherwise account for this.</p>
@@ -640,19 +725,25 @@ print(df[[const.COMMS_IDX, const.LRG_IDX, const.SML_IDX,
   <p>The pivot between layers is the <code>TradeLog</code>: capital-free, denominated in R (one unit of risk taken at entry). That is what lets crucible judge an edge without knowing account size; the single place R converts to currency is <code>EquityResult.meta["r_denominator"]</code> in the capital simulator.</p>
 
   <h3>The gauntlet in five minutes</h3>
+  <p>New to crucible? Its own <a href="tutorial/">tutorial</a> builds this up one step at a time with runnable code; the block below is the shape of the finished thing, not a first lesson.</p>
   <p>crucible's headline call is <code>run_gauntlet</code>, four pillars: <strong>REAL</strong> (distinguishable from noise, corrected for how many variants you searched), <strong>STRONG</strong> (economically meaningful at the CI lower bound), <strong>DURABLE</strong> (holds up walk-forward over time), <strong>GENERAL</strong> (travels to markets it wasn't built on). Verdicts are a boolean <code>passed</code> plus an audit report; thresholds are tuned to fail a marginal result rather than pass it.</p>
 
   <pre><code>from crucible.edge import barrier_trades
 from crucible.validation import run_gauntlet, walk_forward, SearchSpaceLog
 
-log = SearchSpaceLog(scope="GC:my_grid", path="search.jsonl")   <span class="c"># the ledger</span>
-for params in grid:
-    log.record(params, status="tried")     <span class="c"># BEFORE it runs, so failures still count</span>
-    entries = my_signal(px, **params)      <span class="c"># a boolean Series over an OHLC frame</span>
-    ...
-log.mark_selected(best_params)
+<span class="c"># px: a daily OHLC DataFrame for one market, e.g. marketdata.get_bars("GC")</span>
+<span class="c"># my_signal(px, **params): your rule, returning a True/False Series (True = enter)</span>
+grid = {"fast": [10, 20], "slow": [50, 100]}                    <span class="c"># 2 x 2 = 4 variants</span>
 
-wf = walk_forward(px, my_signal, best_params, ...)   <span class="c"># leakage-free by construction</span>
+log = SearchSpaceLog(scope="GC:my_grid", path="search.jsonl")   <span class="c"># the ledger</span>
+for fast in grid["fast"]:
+    for slow in grid["slow"]:
+        log.record({"fast": fast, "slow": slow}, status="tried")   <span class="c"># count every variant, discards too</span>
+
+<span class="c"># Walk-forward takes the GRID, not a winner: it re-tunes on each in-sample</span>
+<span class="c"># window and scores the pick on the window that follows.</span>
+wf = walk_forward(px, my_signal, param_grid=grid,
+                  is_days=365 * 3, oos_days=365)     <span class="c"># leakage-free by construction</span>
 
 g = run_gauntlet(
     wf.stitched,        <span class="c"># the honest, stitched out-of-sample trade log</span>
@@ -781,6 +872,9 @@ print(g.passed)</code></pre>
     <thead><tr><th>Trap</th><th>Symptom</th><th>Fix</th></tr></thead>
     <tbody>
       <tr><td>Sample-params fallback</td><td>runs cover 6 markets, look normal</td><td>export <code>COTMETRICS_PARAMS</code>; use the launchers</td></tr>
+      <tr><td>Wrong report for the market</td><td><code>get_cot</code> returns an empty frame, no error</td><td><code>disagg</code> for commodities, <code>tff</code> for financials; check <code>len(df)</code></td></tr>
+      <tr><td>Mixing the two bases</td><td>ratios and differences that look plausible and mean nothing</td><td>compare combined with combined, futures-only with futures-only</td></tr>
+      <tr><td>Old lookback name</td><td><code>"Custom"</code> works today, means something else in the dashboard</td><td>use <code>"NPF"</code> and <code>NpfLookbackWeeks</code></td></tr>
       <tr><td>Wrong PyPI name</td><td><code>pip install marketdata</code> installs junk</td><td>the distribution is <code>crucible-marketdata</code></td></tr>
       <tr><td>Shared store root</td><td>manifest entries silently vanish</td><td><code>COTDATA_STORE</code> and <code>MARKETDATA_STORE</code> are different directories</td></tr>
       <tr><td>Phantom namespace package</td><td>import succeeds, behavior is baffling</td><td>check <code>module.__file__</code> is not <code>None</code></td></tr>
@@ -799,6 +893,7 @@ print(g.passed)</code></pre>
 
 <footer>
   <p>COT Toolset Field Guide · covers cotdata, marketdata, cotmetrics, cot-analyzer, crucible, crucible-stack · worked example: NPF CS 80/20. Repo READMEs and <code>docs/</code> are the living authority; when this guide and a measurement disagree, trust the measurement and fix the doc.</p>
+  <p>Last reviewed 2026-12-20 against cotdata 0.6.0, crucible-marketdata 0.3.3, cotmetrics 0.24.1, crucible 0.7.0, crucible-stack 0.2.0. The read examples in Parts 3 to 5 were run against a live store on that date; the download and paid-vendor commands were checked against the CLI but not re-run.</p>
 </footer>
 </body>
 </html>
